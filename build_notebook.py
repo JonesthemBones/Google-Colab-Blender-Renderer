@@ -66,13 +66,13 @@ Renders a `.blend` file on a Google Colab GPU using a chosen Blender version.
 1. Set the Colab runtime to **GPU**.
 2. Run **Step 1** and authorize your own Google Drive.
 3. Run **Step 2** and leave the default workspace path unless you want another folder.
-4. Upload your `.blend` file to the workspace root or its `blend_files` folder.
+4. Upload your `.blend` file to the workspace's `Input` folder.
 5. Run **Step 3A**, set the basic render options.
 6. Run **Step 3B**, set quality and animation options.
 7. Run **Step 3C**, choose Blender or enter a custom version and URL.
 8. Run **Step 3D** and check the summary.
 9. Run **Step 4** to install Blender and start the render.
-10. Find the result in the workspace `output` folder.
+10. Find the result in the workspace `Output` folder.
 
 To use a Blender version not listed in Step 3, enter its version number and paste
 its direct Linux x64 `.tar.xz` download URL into the custom fields. Leave both
@@ -83,8 +83,8 @@ The notebook creates this workspace in your Drive:
 ```text
 MyDrive/BlenderCloudRenderer/
 - config.json
-- blend_files/
-- output/
+- Input/
+- Output/
 ```
 
 Each user authorizes and uses their own Google Drive. The notebook does not use
@@ -104,7 +104,7 @@ print('Drive mounted at /content/drive')
 
 PICKER_CELL = """# @title Step 2 - Choose your workspace and upload your .blend file
 # Leave the default path unless you already created another workspace.
-# After this step, upload your .blend file to the workspace root or blend_files/.
+# After this step, upload your .blend file to the workspace's Input folder.
 import json
 from pathlib import Path
 
@@ -113,12 +113,15 @@ DEFAULT_WORKSPACE = DRIVE_ROOT / 'BlenderCloudRenderer'
 
 # Enter a folder inside your MyDrive.
 workspace_path = '/content/drive/MyDrive/BlenderCloudRenderer'  # @param {type:"string"}
+input_folder_name = "Input"  # @param {type:"string"}
+output_folder_name = "Output"  # @param {type:"string"}
 
 DEFAULT_CONFIG = {
     'drive': {
         'folder_id': '',
         'blend_filename': 'scene.blend',
-        'output_subfolder': 'my_first_render',
+        'input_folder_name': 'Input',
+        'output_folder_name': 'Output',
     },
     'blend': {'source': 'drive', 'url': '', 'drive_id': ''},
     'render': {
@@ -140,44 +143,55 @@ DEFAULT_CONFIG = {
 print('Workspace folder:')
 print('- Leave the default path to use MyDrive/BlenderCloudRenderer.')
 print('- To use another folder, replace it with a full path under /content/drive/MyDrive.')
-print('- The folder must contain config.json and your .blend file.')
-print('- Put the .blend file in blend_files/, or next to config.json.')
+print('- The workspace contains config.json plus the configured Input and Output folders.')
 
 CFG_FOLDER = Path(workspace_path).expanduser()
 if not CFG_FOLDER.is_relative_to(DRIVE_ROOT):
     raise ValueError('workspace_path must be inside /content/drive/MyDrive')
 
+def validate_folder_name(name, setting_name):
+    name = name.strip()
+    if not name or name in ('.', '..') or '/' in name or '\\\\' in name:
+        raise ValueError(f'{setting_name} must be a single folder name.')
+    return name
+
+input_folder_name = validate_folder_name(input_folder_name, 'input_folder_name')
+output_folder_name = validate_folder_name(output_folder_name, 'output_folder_name')
+if input_folder_name.casefold() == output_folder_name.casefold():
+    raise ValueError('Input and Output folder names must differ.')
 CFG_FOLDER.mkdir(parents=True, exist_ok=True)
-(CFG_FOLDER / 'blend_files').mkdir(exist_ok=True)
-(CFG_FOLDER / 'output').mkdir(exist_ok=True)
 config_path = CFG_FOLDER / 'config.json'
 if not config_path.exists():
     with open(config_path, 'w', encoding='utf-8') as fh:
         json.dump(DEFAULT_CONFIG, fh, indent=2)
     print('Created a new workspace in:', CFG_FOLDER)
-    print('Upload your .blend file to:', CFG_FOLDER / 'blend_files')
+    print('Upload your .blend file to:', CFG_FOLDER / input_folder_name)
 
 print("Selected config folder:", CFG_FOLDER)
 
 with open(CFG_FOLDER / 'config.json', 'r', encoding='utf-8') as fh:
     CONFIG = json.load(fh)
+CONFIG['drive']['input_folder_name'] = input_folder_name
+CONFIG['drive']['output_folder_name'] = output_folder_name
+(CFG_FOLDER / input_folder_name).mkdir(exist_ok=True)
+(CFG_FOLDER / output_folder_name).mkdir(exist_ok=True)
+print('Upload your .blend file to:', CFG_FOLDER / input_folder_name)
+print('Renders will be saved to:', CFG_FOLDER / output_folder_name)
 print("Loaded config.")
 """
 
 BASIC_SETTINGS_CELL = """# @title Step 3A - Set basic render options
 print()
 print('These settings apply to this run only.')
-print('- File name: the .blend file inside your workspace blend_files folder.')
-print('- Output folder: a subfolder inside your workspace output folder.')
+print('- File name: the .blend file inside the configured Input folder.')
+print('- Renders are written directly to the configured Output folder.')
 
 blend_filename = "scene.blend"  # @param {type:"string"}
-output_subfolder = "my_first_render"  # @param {type:"string"}
 render_engine = "eevee"  # @param ["cycles", "eevee"]
 render_mode = "still"  # @param ["still", "animation"]
 resolution_percentage = 100  # @param {type:"integer"}
 
 CONFIG['drive']['blend_filename'] = blend_filename
-CONFIG['drive']['output_subfolder'] = output_subfolder
 CONFIG['render']['engine'] = render_engine
 CONFIG['render']['mode'] = render_mode
 CONFIG['render']['resolution_percentage'] = resolution_percentage
@@ -232,7 +246,8 @@ print('Run Step 4 next.')
 SUMMARY_CELL = """# @title Step 3D - Check settings
 print('Render settings ready:')
 print('- File:', CONFIG['drive']['blend_filename'])
-print('- Output:', CONFIG['drive'].get('output_subfolder', 'render'))
+print('- Input folder:', CONFIG['drive']['input_folder_name'])
+print('- Output folder:', CONFIG['drive']['output_folder_name'])
 print('- Engine:', CONFIG['render']['engine'])
 print('- Mode:', CONFIG['render']['mode'])
 print('- Resolution:', CONFIG['render'].get('resolution_percentage', 100), '%')
@@ -248,21 +263,15 @@ import json, os, re, subprocess, tempfile, tarfile, urllib.request, shutil
 from pathlib import Path
 
 CFG_FOLDER = Path(CFG_FOLDER)
-BLEND_DIR = CFG_FOLDER / 'blend_files'
+BLEND_DIR = CFG_FOLDER / CONFIG['drive'].get('input_folder_name', 'Input')
 blend_filename = CONFIG['drive']['blend_filename']
 BLEND_PATH = BLEND_DIR / blend_filename
-if not BLEND_PATH.exists():
-    root_blend_path = CFG_FOLDER / blend_filename
-    if root_blend_path.exists():
-        BLEND_PATH = root_blend_path
-OUT_DIR = CFG_FOLDER / 'output' / CONFIG['drive'].get('output_subfolder', 'render')
+OUT_DIR = CFG_FOLDER / CONFIG['drive'].get('output_folder_name', 'Output')
 
 if not BLEND_PATH.exists():
     print("WARNING: blend file not found:", blend_filename)
-    print("Accepted locations:")
-    print("-", BLEND_DIR / blend_filename)
-    print("-", CFG_FOLDER / blend_filename)
-    print("Upload the file to either location, then re-run Cell 4.")
+    print("Expected location:", BLEND_PATH)
+    print("Upload the file there, then re-run Cell 4.")
     raise SystemExit
 
 print("Using blend file:", BLEND_PATH)
@@ -357,17 +366,18 @@ else:
             setattr(scene.eevee, property_name, samples)
             break
 if rc['mode'] == 'animation':
-    animation_dir = output_root / 'animation'
-    for index in range(1, 10000):
-        candidate = output_root / f'animation_{index:03d}'
-        if not animation_dir.exists():
-            break
-        animation_dir = candidate
-    animation_dir.mkdir(parents=True, exist_ok=True)
     fs, fe, fp = int(rc.get('frame_start',1)), int(rc.get('frame_end',scene.frame_end)), int(rc.get('frame_step',1))
-    for f in range(fs, fe+1, fp):
+    frames = range(fs, fe + 1, fp)
+    run_index = 0
+    while True:
+        prefix = 'frame' if run_index == 0 else f'animation_{run_index:03d}_frame'
+        frame_paths = [output_root / f'{prefix}_{frame:05d}.{fmt.lower()}' for frame in frames]
+        if not any(path.exists() for path in frame_paths):
+            break
+        run_index += 1
+    for f in frames:
         scene.frame_set(f)
-        rd.filepath = str(animation_dir / f"frame_{f:05d}.{fmt.lower()}")
+        rd.filepath = str(output_root / f'{prefix}_{f:05d}.{fmt.lower()}')
         bpy.ops.render.render(write_still=True)
         print('rendered frame', f)
 else:

@@ -4,7 +4,7 @@ On Colab:
   * Mounts Google Drive (if not already mounted).
   * Determines the config Drive folder: use drive.folder_id if set, else the
     notebook UI lets the user pick (the notebook cell implements the picker).
-  * Loads config.json, resolves the .blend source, and creates the output folder.
+  * Loads config.json, resolves the .blend source, and creates the Input/Output folders.
 
 Locally (for development):
   * Skips drive mounting.
@@ -48,10 +48,20 @@ def _download(url: str, dest_dir: Path) -> Path:
     return dest
 
 
+def _folder_name(config: dict, key: str, default: str) -> str:
+    name = config.get("drive", {}).get(key, default)
+    if not isinstance(name, str):
+        raise ValueError(f"drive.{key} must be a folder name")
+    name = name.strip()
+    if not name or name in {".", ".."} or "/" in name or "\\" in name:
+        raise ValueError(f"drive.{key} must be a single folder name")
+    return name
+
+
 def _resolve_blend(config: dict, drive_root: Path) -> Path:
     blend_cfg = config.get("blend", {})
     source = blend_cfg.get("source", "drive")
-    blend_dir = drive_root / "blend_files"
+    blend_dir = drive_root / _folder_name(config, "input_folder_name", "Input")
     blend_dir.mkdir(parents=True, exist_ok=True)
 
     if source == "url":
@@ -66,18 +76,20 @@ def _resolve_blend(config: dict, drive_root: Path) -> Path:
             "in config.json instead."
         )
 
-    # - Resolve a normal file inside the Drive folder.
+    # - Resolve a normal file inside the configured input folder.
     fname = config["drive"].get("blend_filename", "scene.blend")
-    for candidate in (blend_dir / fname, drive_root / fname):
-        if candidate.exists():
-            return candidate
-    raise FileNotFoundError(
-        f"Blend file not found. Looked in:\n - {blend_dir / fname}\n - {drive_root / fname}"
-    )
+    candidate = blend_dir / fname
+    if candidate.exists():
+        return candidate
+    raise FileNotFoundError(f"Blend file not found: {candidate}")
 
 
 def _resolve_output(config: dict, drive_root: Path) -> Path:
-    out = drive_root / "output" / config["drive"].get("output_subfolder", "render")
+    input_name = _folder_name(config, "input_folder_name", "Input")
+    output_name = _folder_name(config, "output_folder_name", "Output")
+    if input_name.casefold() == output_name.casefold():
+        raise ValueError("drive.input_folder_name and drive.output_folder_name must differ")
+    out = drive_root / output_name
     out.mkdir(parents=True, exist_ok=True)
     return out
 

@@ -13,13 +13,11 @@ blender_versions/
 *.tar.xz
 
 # User assets and local render output
-config/blend_files/*
-config/output/*
+config/[Ii]nput/*
+config/[Oo]utput/*
 output/*
 
-# Keep the folder structure in a fresh clone
-!config/blend_files/.gitkeep
-!config/output/.gitkeep
+# Keep the root output folder in a fresh clone
 !output/.gitkeep
 
 # Jupyter/Colab transient files

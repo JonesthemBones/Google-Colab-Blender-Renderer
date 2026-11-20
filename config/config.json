@@ -4,8 +4,8 @@
     "_note": "Everything below lives inside ONE folder on your Google Drive, e.g. MyDrive/BlenderCloudRenderer",
     "_structure": {
       "config.json": "This file. Drive folder + name/URL of the .blend, output folder name, animation flags, frames, engine, version",
-      "blend_files/": "Drop your .blend file(s) here (or reference by Drive ID / public link)",
-      "output/": "Rendered images / animation frames land here"
+      "Input/": "Put the .blend file here",
+      "Output/": "Rendered images / animation frames land here"
     }
   },
 
@@ -13,13 +13,14 @@
     "folder_id": "PASTE_YOUR_GOOGLE_DRIVE_FOLDER_ID_HERE",
     "_folder_id_note": "Optional: hardcode the folder ID to skip interactive selection. Leave blank to pick folder in Colab UI.",
     "blend_filename": "scene.blend",
-    "output_subfolder": "my_first_render"
+    "input_folder_name": "Input",
+    "output_folder_name": "Output"
   },
 
   "blend": {
     "source": "drive",
     "_source_options": {
-      "drive": "Look in drive.folder_id for drive.blend_filename",
+      "drive": "Look in the configured input folder for drive.blend_filename",
       "url": "Download the blend from blend.url",
       "drive_id": "Download by file ID from blend.drive_id"
     },

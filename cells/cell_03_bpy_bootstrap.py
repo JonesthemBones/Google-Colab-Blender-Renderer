@@ -135,22 +135,23 @@ if mode == "still":
     print(f"[bpy] rendered still frame {scene.frame_current}")
 else:
     # - Render animation frames as PNG files.
-    animation_dir = output_root / "animation"
-    for index in range(1, 10000):
-        candidate = output_root / f"animation_{index:03d}"
-        if not animation_dir.exists():
-            break
-        animation_dir = candidate
-    animation_dir.mkdir(parents=True, exist_ok=True)
     fstart = int(render_cfg.get("frame_start", scene.frame_start))
     fend = int(render_cfg.get("frame_end", scene.frame_end))
     fstep = int(render_cfg.get("frame_step", 1))
+    frames = range(fstart, fend + 1, fstep)
+    run_index = 0
+    while True:
+        prefix = "frame" if run_index == 0 else f"animation_{run_index:03d}_frame"
+        frame_paths = [output_root / f"{prefix}_{frame:05d}.{fmt.lower()}" for frame in frames]
+        if not any(path.exists() for path in frame_paths):
+            break
+        run_index += 1
     rd.image_settings.file_format = fmt
     if "color_mode" in render_cfg:
         rd.image_settings.color_mode = render_cfg["color_mode"]
-    for f in range(fstart, fend + 1, fstep):
+    for f in frames:
         scene.frame_set(f)
-        rd.filepath = str(animation_dir / f"frame_{f:05d}.{fmt.lower()}")
+        rd.filepath = str(output_root / f"{prefix}_{f:05d}.{fmt.lower()}")
         bpy.ops.render.render(write_still=True)
         print(f"[bpy] rendered frame {f}")
 

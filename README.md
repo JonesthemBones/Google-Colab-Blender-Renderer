@@ -19,18 +19,18 @@ Render Blender scenes on a Google Colab GPU using your own Google Drive.
 - Run the notebook from top to bottom.
 - Authorize your own Google Drive when prompted.
 - Leave the workspace path as `/content/drive/MyDrive/BlenderCloudRenderer`, or replace it with another folder path inside your `MyDrive`.
-- Upload your `.blend` file to `MyDrive/BlenderCloudRenderer/blend_files/`.
-- Set the file name, output folder, Blender version, render engine, render mode, resolution, samples, frame range, GPU use, and file format inside the notebook.
+- Upload your `.blend` file to `MyDrive/BlenderCloudRenderer/Input/` (or the Input folder name you set in the notebook).
+- Set the Input and Output folder names, file name, Blender version, render engine, render mode, resolution, samples, frame range, GPU use, and file format inside the notebook.
 - To use a Blender version not listed, enter both its version number and direct Linux x64 `.tar.xz` URL in the custom fields.
-- Find results in `MyDrive/BlenderCloudRenderer/output/`.
+- Find results directly in `MyDrive/BlenderCloudRenderer/Output/` (or your configured Output folder).
 
 On first use, the notebook creates this folder in your Drive:
 
 ```text
 BlenderCloudRenderer/
 - config.json
-- blend_files/
-- output/
+- Input/
+- Output/
 ```
 
 The notebook does not use the publisher's Drive.
@@ -39,8 +39,9 @@ The notebook does not use the publisher's Drive.
 
 The default file is `config.json`. Common settings are:
 
-- `drive.blend_filename`: your `.blend` filename. Default: `scene.blend`.
-- `drive.output_subfolder`: folder for the render output.
+- `drive.blend_filename`: your `.blend` filename inside the configured input folder. Default: `scene.blend`.
+- `drive.input_folder_name`: folder containing the `.blend` file. Default: `Input`.
+- `drive.output_folder_name`: folder where rendered files are saved directly. Default: `Output`.
 - `render.engine`: `cycles` or `eevee`. Eevee automatically uses the engine supported by the selected Blender version.
 - `render.mode`: `still` or `animation`.
 - `render.samples`: render samples.
@@ -48,8 +49,8 @@ The default file is `config.json`. Common settings are:
 
 For animation, set `frame_start`, `frame_end`, and `frame_step`. Frames are saved
 as numbered PNG files. Repeated still renders use names such as `render.png`,
-`render_001.png`, and `render_002.png`. Repeated animations use separate folders
-such as `animation/`, `animation_001/`, and `animation_002/`.
+`render_001.png`, and `render_002.png`. Animation frames are saved directly in
+the Output folder; repeated runs use names such as `animation_001_frame_00001.png`.
 
 ## Local development
 
