@@ -420,7 +420,7 @@ if engine in ('eevee', 'blender_eevee', 'eevee_next'):
     env['__NV_PRIME_RENDER_OFFLOAD'] = '1'
     env['__GLX_VENDOR_LIBRARY_NAME'] = 'nvidia'
     subprocess.run(['apt-get', 'update'], check=True)
-    subprocess.run(['apt-get', 'install', '-y', 'xvfb', 'libegl1-mesa', 'libgles2-mesa-dev'], check=True)
+    subprocess.run(['apt-get', 'install', '-y', 'xvfb', 'xauth', 'libegl1', 'libgles2'], check=True)
     cmd = ['xvfb-run', '-a', '-s', '-screen 0 1920x1080x24'] + cmd
 sample_pattern = re.compile(r'Rendering\s+(\d+)\s*/\s*(\d+)\s+samples')
 process = subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
